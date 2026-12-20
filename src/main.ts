@@ -411,6 +411,7 @@ type SettingsTab = "general" | "appearance" | "automation" | "notifications" | "
 
 type ModalMode =
   | { kind: "none" }
+  | { kind: "add-wizard" }
   | ({ kind: "add"; providerId: ProviderId } & AccountDraft)
   | ({ kind: "rename"; account: AccountRecord } & AccountDraft)
   | { kind: "remove"; account: AccountRecord }
@@ -9363,6 +9364,53 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       </div>
     `;
   }
+
+  if (modal.kind === "add-wizard") {
+    const isolationBlocked =
+      (state.notice ?? "").includes("MULTI_PROFILE") ||
+      (state.accountErrors ?? []).some((e) => e.message.includes("MULTI_PROFILE"));
+    const isolationHtml = isolationBlocked
+      ? `<div class="add-wizard-alert danger" role="alert">${tHtml("这台设备的系统 WebView 不支持多账号隔离（MULTI_PROFILE）。先更新 Android System WebView 再添加第二个账号，否则账号会串。")}</div>`
+      : state.platform === "android"
+        ? `<div class="add-wizard-alert warn">${tHtml("隔离提醒：添加后请切换两个账号来回检查一次，确认不掉线、不串对话，再继续加下一个。")}</div>`
+        : "";
+    return `
+      <div class="${modalOverlayClass()}" role="dialog" aria-modal="true" aria-label="${tHtml("添加账号")}">
+        <div class="modal-card add-wizard-card">
+          <div class="modal-title">${tHtml("添加账号")}</div>
+          <div class="modal-desc">${tHtml("选一种方式就行。已经在另一台设备登录的账号，扫码最快。")}</div>
+          ${isolationHtml}
+          <div class="add-wizard-options">
+            <button class="add-wizard-option recommended" data-add-wizard-choice="qr" type="button">
+              <span class="add-wizard-option-icon">${ICON_QR_SCAN}</span>
+              <span class="add-wizard-option-text">
+                <span class="add-wizard-option-title">${tHtml("扫码添加")} <span class="add-wizard-badge">${tHtml("推荐")}</span></span>
+                <span class="add-wizard-option-desc">${tHtml("账号已在另一台设备登录时用。在那台设备生成二维码，这台扫码接收。")}</span>
+              </span>
+            </button>
+            <button class="add-wizard-option" data-add-wizard-choice="email" type="button">
+              <span class="add-wizard-option-icon">${ICON_USER_PLUS}</span>
+              <span class="add-wizard-option-text">
+                <span class="add-wizard-option-title">${tHtml("邮箱登录")}</span>
+                <span class="add-wizard-option-desc">${tHtml("在这台设备直接新增 Muse 账号，再按页面提示登录。先确认该账号的登录邮箱，别拿任务邮箱乱试。")}</span>
+              </span>
+            </button>
+            <button class="add-wizard-option" data-add-wizard-choice="import" type="button">
+              <span class="add-wizard-option-icon">${ICON_SYNC}</span>
+              <span class="add-wizard-option-text">
+                <span class="add-wizard-option-title">${tHtml("导入备份")}</span>
+                <span class="add-wizard-option-desc">${tHtml("导入之前导出的 .maam 加密备份，增量合并，不覆盖已有账号。")}</span>
+              </span>
+            </button>
+          </div>
+          <div class="add-wizard-alert">${tHtml("安全提醒：同步二维码等于登录凭据，只在自己设备之间扫，一次性、短时效，用完即关；不要截图外发，不要发到聊天里。")}</div>
+          <div class="modal-footer">
+            <button id="modal-cancel-btn" class="btn" type="button">${tHtml("取消")}</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
   if (modal.kind === "sync") {
     const busyAny = Boolean(
       modal.lanShareBusy ||
@@ -13425,6 +13473,7 @@ function renderMobileQuickMenu(state: ManagerSnapshot): string {
   return `
     <div id="mobile-quick-backdrop" class="mobile-quick-backdrop"></div>
     <div class="mobile-quick-menu" role="menu">
+      <button class="mobile-quick-item" data-open-add-wizard="1" type="button">${ICON_USER_PLUS}<span>${tHtml("添加账号（扫码 / 邮箱 / 导入）")}</span></button>
       <button class="mobile-quick-item" data-quick-action="create-group" type="button">${ICON_GROUP}<span>${tHtml("发起群聊")}</span></button>
       ${enabledProviders
         .map((p) => {
@@ -13740,10 +13789,11 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
         <div class="empty-list">
           <div class="empty-icon-circle">${ICON_GROUP}</div>
           <div>${q ? t("未找到匹配的对话或聊天记录") : t("暂无对话与账号")}</div>
-          <div>${q ? t("换个关键词试试") : t("点击右上角 + 新增 AI 账号或发起多账号群聊")}</div>
-          <div class="im-empty-actions">
+          <div>${q ? t("换个关键词试试") : t("点下方大按钮添加账号，扫码最快")}</div>
+          <div class="im-empty-actions add-wizard-empty-actions">
+            <button class="btn primary add-wizard-big-btn" data-open-add-wizard="1" type="button">${tHtml("添加账号")}</button>
             <button id="mobile-goto-contacts-btn" class="btn" type="button">${tHtml("前往联系人")}</button>
-            <button id="create-group-btn" class="btn primary" type="button">${tHtml("+ 发起群聊")}</button>
+            <button id="create-group-btn" class="btn" type="button">${tHtml("+ 发起群聊")}</button>
           </div>
         </div>
       `
@@ -13765,6 +13815,9 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
     </div>
     ${renderChatPlatformFilterBar(state, "mobile")}
     ${conflictsHtml}
+    <div class="add-wizard-home-row">
+      <button class="add-wizard-big-btn" data-open-add-wizard="1" type="button">${ICON_USER_PLUS}<span>${tHtml("添加账号")}</span><span class="add-wizard-home-hint">${tHtml("扫码最快")}</span></button>
+    </div>
     <div class="mobile-im-scroll">${bodyHtml}</div>
   `;
 }
@@ -18352,8 +18405,8 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     }
   };
 
-  const openSyncModal = async () => {
-    if (modal.kind !== "none") return;
+  const openSyncModal = async (initialTab?: "lan" | "file") => {
+    if (modal.kind !== "none" && modal.kind !== "add-wizard") return;
     trackFeature("modal.sync");
     let savedRelay = "";
     try {
@@ -18374,7 +18427,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     );
     await setModal({
       kind: "sync",
-      tab: preferCloudTab ? "webdav" : "lan",
+      tab: initialTab ?? (preferCloudTab ? "webdav" : "lan"),
       includeProxy: savedIncludeFullConfig ? true : savedIncludeProxy,
       includeFullConfig: savedIncludeFullConfig,
       selectedAccountKeys: state.accounts.map((a) => `${a.providerId}:${a.uuid}`),
@@ -18557,6 +18610,30 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         await openExternalAgentsModal();
       } else if (action === "sync") {
         await openSyncModal();
+      }
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-open-add-wizard]").forEach((btn) => {
+    btn.addEventListener("click", async (ev) => {
+      ev.stopPropagation();
+      mobileQuickMenuOpen = false;
+      if (modal.kind !== "none") return;
+      trackFeature("modal.add-wizard");
+      await setModal({ kind: "add-wizard" });
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-add-wizard-choice]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const choice = btn.dataset.addWizardChoice;
+      if (choice === "qr") {
+        await openSyncModal("lan");
+      } else if (choice === "import") {
+        await openSyncModal("file");
+      } else if (choice === "email") {
+        const museProvider = state.providers.find((p) => p.id === "muse" && p.enabled);
+        await openAddModalForProvider(museProvider ? museProvider.id : state.selectedProviderId);
       }
     });
   });

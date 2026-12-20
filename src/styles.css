@@ -16327,3 +16327,138 @@ body.wx-split-dragging {
 :root[data-theme="dark"] .welfare-warn-text {
   color: #fbbf24;
 }
+
+/* Add-account wizard (feat/qr-add-wizard): one big entry, three plain choices. */
+.add-wizard-home-row {
+  padding: 10px 14px 2px;
+}
+.add-wizard-big-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 56px;
+  padding: 14px 18px;
+  border: 1px solid #e7ddc8;
+  border-radius: 16px;
+  background: #fbf6ea;
+  color: #4a4232;
+  font-size: 17px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.add-wizard-big-btn:active {
+  background: #f4ead2;
+}
+.add-wizard-home-hint {
+  font-size: 13px;
+  font-weight: 500;
+  color: #9a8c6d;
+}
+.add-wizard-empty-actions {
+  flex-direction: column;
+  align-items: stretch;
+}
+.add-wizard-card {
+  background: #fffdf7;
+}
+.add-wizard-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 16px 0 12px;
+}
+.add-wizard-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  min-height: 72px;
+  padding: 16px;
+  border: 1px solid #e9e1cf;
+  border-radius: 16px;
+  background: #fffefb;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.add-wizard-option.recommended {
+  border-color: #d9c48f;
+  background: #fbf6ea;
+}
+.add-wizard-option:active {
+  background: #f4ead2;
+}
+.add-wizard-option-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #f1e8d2;
+  color: #7a6a45;
+}
+.add-wizard-option-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.add-wizard-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.add-wizard-option-title {
+  font-size: 17px;
+  font-weight: 650;
+}
+.add-wizard-option-desc {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #7d7462;
+}
+.add-wizard-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e8d9ae;
+  color: #6b5a2e;
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: 2px;
+}
+.add-wizard-alert {
+  margin: 10px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f6f1e3;
+  color: #6b6046;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.add-wizard-alert.warn {
+  background: #fdf3d7;
+  color: #7a5c14;
+}
+.add-wizard-alert.danger {
+  background: #fdecec;
+  color: #8c2f2f;
+}
+:root[data-theme="dark"] .add-wizard-card,
+:root[data-theme="dark"] .add-wizard-option {
+  background: #1a1f2b;
+  border-color: var(--border-strong);
+}
+:root[data-theme="dark"] .add-wizard-big-btn,
+:root[data-theme="dark"] .add-wizard-option.recommended {
+  background: #242a3a;
+  border-color: var(--border-strong);
+  color: var(--text-main);
+}
+:root[data-theme="dark"] .add-wizard-option-desc,
+:root[data-theme="dark"] .add-wizard-home-hint {
+  color: #a8b0c2;
+}
