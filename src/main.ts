@@ -10657,7 +10657,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       ? t("新增 {0} 账号", escapeHtml(localizeProviderShortName(targetProvider)))
       : t("账号设置");
     const aliasPlaceholder = creating
-      ? t("备注名称（留空则自动获取登录邮箱）")
+      ? t("备注名，可不填，如 Kit")
       : t("备注名称（留空保留原备注）");
     const testRes = modal.proxyTestResult;
     const proxyRotating = Boolean(modal.proxyRotating);
@@ -10673,6 +10673,13 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
     const batchItems = isBatch
       ? parseBatchCookieItems(accountModal.batchTextDraft ?? "", accountModal.batchFiles ?? [])
       : [];
+    const advancedOpen =
+      isBatch ||
+      Boolean(modal.proxyDraft?.trim()) ||
+      Boolean(modal.timezoneDraft?.trim()) ||
+      Boolean(modal.cookieDraft?.trim()) ||
+      Boolean(accountModal.proxyPoolIdDraft) ||
+      Boolean(testRes);
     const pools = state.proxyPools ?? [];
     const selectedPool = accountModal.proxyPoolIdDraft
       ? pools.find((pl) => pl.id === accountModal.proxyPoolIdDraft) ?? null
@@ -10696,15 +10703,17 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       : [];
     return `
       <div class="${modalOverlayClass()}" role="dialog" aria-modal="true">
-        <div class="modal-card">
+        <div class="modal-card${creating ? " add-account-simple-card" : ""}">
           <div class="modal-title">${title}</div>
+          ${creating && !isBatch ? `<div class="add-account-simple-desc">${tHtml("什么都不用填，点「创建并打开」后按页面提示登录。备注名只是方便区分账号。")}</div>` : ""}
           ${creating && hasProExtensions() ? `
             <div class="settings-tabs" role="tablist" style="margin-bottom:10px;">
               <button class="settings-tab-btn${!isBatch ? " active" : ""}" type="button" data-add-mode="single" ${saving ? "disabled" : ""}>${tHtml("单个创建")}</button>
               <button class="settings-tab-btn${isBatch ? " active" : ""}" type="button" data-add-mode="batch" ${saving ? "disabled" : ""}>${tHtml("批量导入 Cookie")}</button>
             </div>
           ` : ""}
-          ${!isBatch ? `<input id="modal-alias-input" class="modal-input" maxlength="60" placeholder="${aliasPlaceholder}" aria-label="${tHtml("备注名称")}" value="${escapeHtml(modal.draft)}" ${saving ? "disabled" : ""} />` : ""}
+          ${!isBatch ? `<input id="modal-alias-input" class="modal-input add-account-alias-input" maxlength="60" placeholder="${aliasPlaceholder}" aria-label="${tHtml("备注名称")}" value="${escapeHtml(modal.draft)}" ${saving ? "disabled" : ""} />` : ""}
+          ${creating ? `<details class="modal-advanced" ${advancedOpen ? "open" : ""}><summary class="modal-advanced-summary"><span>${tHtml("高级设置")}</span><span class="modal-advanced-hint">${tHtml("代理 / 时区 / Cookie，一般不用管")}</span></summary><div class="modal-advanced-body">` : ""}
           ${supportsProxy ? `
             ${pools.length > 0 ? `
               <label class="modal-desc" for="modal-proxy-pool-select">${tHtml("代理方式（绑定代理池或使用独立代理）")}</label>
@@ -10831,6 +10840,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
             `}
           </div>
           `}
+          ${creating ? `</div></details>` : ""}
           ${modal.error ? `<div id="modal-error-box" class="update-error-box" role="alert">${escapeHtml(tBackend(modal.error))}</div>` : ""}
           <div class="modal-footer">
             ${!creating && currentAcc ? `<div class="modal-footer-left"><button id="modal-clear-data-btn" class="btn danger-outline" type="button" ${saving ? "disabled" : ""}>${modal.confirmClear ? t("确认清空？") : t("清空登录缓存")}</button><button class="btn danger-outline" data-provider-id="${escapeHtml(currentAcc.providerId)}" data-remove-uuid="${escapeHtml(currentAcc.uuid)}" type="button" ${saving ? "disabled" : ""}>${tHtml("移除账号")}</button></div>` : ""}

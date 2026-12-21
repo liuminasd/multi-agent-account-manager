@@ -16462,3 +16462,84 @@ body.wx-split-dragging {
 :root[data-theme="dark"] .add-wizard-home-hint {
   color: #a8b0c2;
 }
+
+/* Add-account simple form: one input, one solid button, advanced folded. */
+.add-account-simple-card {
+  background: #fffdf8;
+}
+.add-account-simple-desc {
+  margin: 8px 0 16px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #5b544c;
+}
+.add-account-alias-input {
+  min-height: 52px;
+  font-size: 16px;
+}
+.modal-advanced {
+  margin-top: 16px;
+  border-top: 1px solid #eee4d0;
+}
+.modal-advanced-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px 2px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #38322b;
+  cursor: pointer;
+  list-style: none;
+}
+.modal-advanced-summary::-webkit-details-marker {
+  display: none;
+}
+.modal-advanced-summary::after {
+  content: "›";
+  font-size: 20px;
+  line-height: 1;
+  color: #817970;
+  transform: rotate(90deg);
+  transition: transform 0.2s ease;
+}
+.modal-advanced[open ] > .modal-advanced-summary::after {
+  transform: rotate(-90deg);
+}
+.modal-advanced-hint {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 500;
+  color: #817970;
+}
+.modal-advanced-body {
+  padding-bottom: 4px;
+}
+.add-account-simple-card .modal-footer {
+  gap: 12px;
+}
+.add-account-simple-card .modal-footer .btn.primary {
+  flex: 1;
+  min-height: 52px;
+  font-size: 16px;
+  font-weight: 650;
+}
+.add-account-simple-card .modal-footer #modal-cancel-btn {
+  min-height: 52px;
+  padding: 0 20px;
+}
+:root[data-theme="dark"] .add-account-simple-card {
+  background: #1a1f2b;
+}
+:root[data-theme="dark"] .add-account-simple-desc,
+:root[data-theme="dark"] .modal-advanced-hint {
+  color: #a8b0c2;
+}
+:root[data-theme="dark"] .modal-advanced {
+  border-top-color: var(--border-strong);
+}
+:root[data-theme="dark"] .modal-advanced-summary {
+  color: var(--text-main);
+}
