@@ -2629,6 +2629,29 @@ let accountActionMenu: { providerId: string; uuid: string } | null = null;
 let cleanupOpen = false;
 let cleanupSelected = new Set<string>();
 const pendingDeletes = new Map<string, { providerId: string; uuid: string; alias: string; timer: number }>();
+let simpleDeleteConfirm: { providerId: string; uuid: string } | null = null;
+// 登录邮箱本地缓存：后端无独立邮箱字段，自动备注名即邮箱；改名前先存下，改名后卡片仍常显邮箱行
+const SIMPLE_ACCOUNT_EMAILS_KEY = "maam.simple.accountEmails.v1";
+const EMAIL_LIKE_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function loadSimpleAccountEmails(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(SIMPLE_ACCOUNT_EMAILS_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch { return {}; }
+}
+function rememberAccountEmail(acc: AccountRecord): void {
+  if (!EMAIL_LIKE_RE.test(acc.alias.trim())) return;
+  const map = loadSimpleAccountEmails();
+  const key = `${acc.providerId}:${acc.uuid}`;
+  if (map[key] === acc.alias.trim()) return;
+  map[key] = acc.alias.trim();
+  try { localStorage.setItem(SIMPLE_ACCOUNT_EMAILS_KEY, JSON.stringify(map)); } catch { /* ignore */ }
+}
+function resolveAccountEmail(acc: AccountRecord): string {
+  if (EMAIL_LIKE_RE.test(acc.alias.trim())) { rememberAccountEmail(acc); return acc.alias.trim(); }
+  return loadSimpleAccountEmails()[`${acc.providerId}:${acc.uuid}`] ?? "";
+}
 let mobileContactQuery = "";
 let mobileMessagesQuery = "";
 let mobileGroupToolsOpen = false;
@@ -5603,7 +5626,7 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
               </span>
             </div>
             <div class="simple-card-meta">
-              ${acc.alias.includes("@") ? `<span class="simple-card-email">${escapeHtml(acc.alias)}</span>` : ""}
+              ${resolveAccountEmail(acc) ? `<span class="simple-card-email">${escapeHtml(resolveAccountEmail(acc))}</span>` : ""}
               ${sidebarQuota ? `<span class="simple-card-quota ${sidebarQuota.tone}">${escapeHtml(sidebarQuota.wideText)}${sidebarQuota.resetText ? ` · ${escapeHtml(sidebarQuota.resetText)}` : ""}</span>` : acc.quotaText ? `<span class="simple-card-quota">${escapeHtml(tBackend(acc.quotaText))}</span>` : ""}
               ${pinned ? `<span class="simple-pin-tag">${tHtml("已置顶")}</span>` : ""}
             </div>
@@ -5725,7 +5748,7 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
         <div class="wx-empty-text">${q ? t("未找到匹配的会话或聊天记录") : t("暂无账号或群聊")}</div>
         <div class="wx-empty-actions">
           <button class="wx-pill-btn primary" data-desktop-quick-action="create-group" type="button">${tHtml("+ 发起群聊")}</button>
-          <button class="wx-pill-btn" data-desktop-quick-add="cue" type="button">${tHtml("+ 添加账号")}</button>
+          <button class="wx-pill-btn" data-desktop-quick-add="muse" type="button">${tHtml("+ 添加账号")}</button>
         </div>
       </div>
     `;
@@ -13543,6 +13566,23 @@ function renderSimpleOverlays(state: ManagerSnapshot): string {
         </div>
       </div>`;
   }
+  if (simpleDeleteConfirm) {
+    const acc = state.accounts.find(
+      (a) => a.providerId === simpleDeleteConfirm!.providerId && a.uuid === simpleDeleteConfirm!.uuid
+    );
+    if (acc) {
+      html += `
+      <div class="simple-overlay-backdrop" data-simple-close="1"></div>
+      <div class="simple-dialog" role="dialog" aria-modal="true" aria-label="${tHtml("删除账号")}">
+        <div class="modal-title">${tHtml("删除账号「{0}」？", escapeHtml(localizeAccountAlias(acc.alias)))}</div>
+        <div class="modal-desc">${tHtml("只删叠号里的入口和登录态，不注销 Muse 账号。云端账号及历史对话仍由官方保留，之后可重新添加登录。确认后 5 秒内仍可撤销。")}</div>
+        <div class="modal-footer">
+          <button class="btn" data-simple-close="1" type="button">${tHtml("取消")}</button>
+          <button id="simple-delete-confirm-btn" class="btn danger" type="button">${tHtml("确认删除")}</button>
+        </div>
+      </div>`;
+    }
+  }
   if (cleanupOpen) {
     const museAccs = state.accounts.filter((a) => a.providerId === "muse");
     html += `
@@ -13772,6 +13812,11 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
                 <button class="simple-op-btn danger" data-provider-id="${escapeHtml(acc.providerId)}" data-remove-uuid="${escapeHtml(acc.uuid)}" type="button">${tHtml("删除")}</button>
               </span>
             </div>
+            <div class="simple-card-meta">
+              ${resolveAccountEmail(acc) ? `<span class="simple-card-email">${escapeHtml(resolveAccountEmail(acc))}</span>` : ""}
+              ${sidebarQuota ? `<span class="simple-card-quota ${sidebarQuota.tone}">${escapeHtml(sidebarQuota.wideText)}${sidebarQuota.resetText ? ` · ${escapeHtml(sidebarQuota.resetText)}` : ""}</span>` : acc.quotaText ? `<span class="simple-card-quota">${escapeHtml(tBackend(acc.quotaText))}</span>` : ""}
+              ${pinned ? `<span class="simple-pin-tag">${tHtml("已置顶")}</span>` : ""}
+            </div>
             ${renderSidebarQuotaStrip(acc, sidebarQuota)}
           </div>
         </div>
@@ -13797,7 +13842,7 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
       ? lastMsg.role === "user"
         ? t("我: {0}", lastMsg.content)
         : lastMsg.content.trim() ||
-          (lastMsg.status === "error" ? t("[失败] {0}", lastMsg.error ?? t("发送失败")) : t("正在回复…"))
+          (lastMsg.status === "error" ? t("[失败] {0}", lastMsg.error ? tBackend(lastMsg.error) : t("发送失败")) : t("正在回复…"))
       : ext.kind === "openai_api"
         ? ext.model || ext.baseUrl || "OpenAI API"
         : `${ext.command} ${ext.args.join(" ")}`.trim() || t("本地 CLI");
@@ -17235,9 +17280,9 @@ function renderGroupRightStage(state: ManagerSnapshot): string {
 
   const harkWorkflowHint =
     workflowMode === "commander" && commanderMember?.providerId === "hark"
-      ? t("提示：Hark 对多角色/指挥指令较敏感，偶发拒答；建议优先选 Muse / Cue / API 做指挥官，如遇拒答可点「新话题」或切换指挥官。")
+      ? t("提示：个别账号对多角色/指挥指令较敏感，偶发拒答；建议优先选 Muse 做指挥官，如遇拒答可点「新话题」或切换指挥官。")
       : workflowMode === "a2a_relay" && activeGroup.members.some((m) => m.providerId === "hark")
-        ? t("提示：当前群含 Hark 成员，接力模式已自动跳过向 Hark 注入接力指令以避免拒答（Hark 仍可作为终点回复）。")
+        ? t("提示：当前群含对指挥指令敏感的成员，接力模式已自动跳过向其注入接力指令以避免拒答（该成员仍可作为终点回复）。")
         : "";
   const harkWorkflowHintHtml = harkWorkflowHint
     ? `<div class="workflow-hark-hint">${escapeHtml(harkWorkflowHint)}</div>`
@@ -25157,8 +25202,10 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       const acc = state.accounts.find((a) => a.providerId === targetPid && a.uuid === uuid);
       if (!acc) return;
       if (isMobilePlatform(state.platform)) {
-        // 延迟真删：5 秒内撤销则账号入口与登录态原样保留
-        schedulePendingDelete(acc);
+        // 先确认（写明只删入口和登录态、不注销账号），确认后延迟真删、5 秒内可撤销
+        accountActionMenu = null;
+        simpleDeleteConfirm = { providerId: acc.providerId, uuid: acc.uuid };
+        render();
       } else {
         await setModal({ kind: "remove", account: acc });
       }
@@ -25172,6 +25219,20 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       for (const d of pendingDeletes.values()) window.clearTimeout(d.timer);
       pendingDeletes.clear();
       render();
+    });
+  }
+
+  const simpleDeleteConfirmBtn = document.querySelector<HTMLButtonElement>("#simple-delete-confirm-btn");
+  if (simpleDeleteConfirmBtn && simpleDeleteConfirm) {
+    simpleDeleteConfirmBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const target = simpleDeleteConfirm;
+      simpleDeleteConfirm = null;
+      const acc = target
+        ? state.accounts.find((a) => a.providerId === target.providerId && a.uuid === target.uuid)
+        : undefined;
+      if (acc) schedulePendingDelete(acc); // 延迟真删：5 秒内撤销则入口与登录态原样保留
+      else render();
     });
   }
 
@@ -25203,6 +25264,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       ev.stopPropagation();
       simpleRename = null;
       accountActionMenu = null;
+      simpleDeleteConfirm = null;
       cleanupOpen = false;
       render();
     });
@@ -25218,6 +25280,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         (a) => a.providerId === simpleRename!.providerId && a.uuid === simpleRename!.uuid
       );
       if (!acc) return;
+      rememberAccountEmail(acc); // 改名前存下登录邮箱，改名后卡片邮箱行常显
       const saved = await callCommand("rename_account", {
         providerId: acc.providerId,
         uuid: acc.uuid,

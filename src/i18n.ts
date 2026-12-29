@@ -515,24 +515,31 @@ const BACKEND_PATTERN_RULES: ReadonlyArray<readonly [RegExp, (...args: string[])
   [/^已将\s*(\d+)\s*个账号切回网页端模式$/, (_, n) => `Switched ${n} accounts back to web view mode`],
 ];
 
+// 精简版只留 Muse：后端报错/提示里非 Muse 平台名不得外露到用户界面，统一替换为通用说法
+const NON_CLAUDE_PLATFORM_RE = /小豆|\b(?:Hark|Cue|Dot|Xiaodou)\b/g;
+export function sanitizeNonClaudePlatformNames(source: string): string {
+  if (!source) return source;
+  return source.replace(NON_CLAUDE_PLATFORM_RE, "账号");
+}
+
 export function tBackend(source: string): string {
   if (language !== "en" || !source || !CJK_RE.test(source)) {
-    return source;
+    return sanitizeNonClaudePlatformNames(source);
   }
   const trimmed = source.trim();
   if (Object.hasOwn(translations, trimmed)) {
-    return translations[trimmed];
+    return sanitizeNonClaudePlatformNames(translations[trimmed]);
   }
   if (Object.hasOwn(BACKEND_EXACT_EN, trimmed)) {
-    return BACKEND_EXACT_EN[trimmed];
+    return sanitizeNonClaudePlatformNames(BACKEND_EXACT_EN[trimmed]);
   }
   for (const [re, formatter] of BACKEND_PATTERN_RULES) {
     const match = trimmed.match(re);
     if (match) {
-      return formatter(...match);
+      return sanitizeNonClaudePlatformNames(formatter(...match));
     }
   }
-  return source;
+  return sanitizeNonClaudePlatformNames(source);
 }
 
 export function tError(err: unknown): string {
