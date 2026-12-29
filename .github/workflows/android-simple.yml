@@ -1,0 +1,115 @@
+name: Android simple (Muse only)
+
+on:
+  push:
+    branches: ["feat/qr-add-wizard"]
+    paths:
+      - "src/**"
+      - "src-tauri/**"
+      - "package.json"
+      - ".github/workflows/android-simple.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    name: Android unsigned APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    env:
+      NDK_VERSION: 28.2.13676358
+      BUILD_TOOLS: 36.0.0
+      SINGBOX_ANDROID_ABIS: arm64-v8a
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: z
+      CARGO_PROFILE_RELEASE_LTO: thin
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
+      CARGO_PROFILE_RELEASE_PANIC: abort
+      CARGO_PROFILE_RELEASE_STRIP: "true"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.25.x'
+          cache-dependency-path: src-tauri/mobile-sing-box/go.sum
+      - name: Install Android SDK and NDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;$BUILD_TOOLS" "ndk;$NDK_VERSION"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri -> target
+      - run: npm ci
+      - run: npm run tauri -- android init --ci --skip-targets-install
+      - name: Set localized Android launcher name
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          res_dir = pathlib.Path("src-tauri/gen/android/app/src/main/res")
+          en_strings = res_dir / "values" / "strings.xml"
+          txt = en_strings.read_text(encoding="utf-8")
+          for key in ("app_name", "main_activity_title"):
+              txt = re.sub(rf'(<string name="{key}">)[^<]*(</string>)', r'\1Diehao\2', txt)
+          en_strings.write_text(txt, encoding="utf-8")
+          zh_dir = res_dir / "values-zh"
+          zh_dir.mkdir(parents=True, exist_ok=True)
+          zh_txt = txt
+          for key in ("app_name", "main_activity_title"):
+              zh_txt = re.sub(rf'(<string name="{key}">)[^<]*(</string>)', r'\1叠号\2', zh_txt)
+          (zh_dir / "strings.xml").write_text(zh_txt, encoding="utf-8")
+          PY
+      - name: Pin Android compileSdk/targetSdk to 36
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path("src-tauri/gen/android/app/build.gradle.kts")
+          txt = p.read_text(encoding="utf-8")
+          txt = re.sub(r"\bcompileSdk\s*=\s*\d+", "compileSdk = 36", txt)
+          txt = re.sub(r"\btargetSdk\s*=\s*\d+", "targetSdk = 36", txt)
+          if "isMinifyEnabled = true" not in txt:
+              txt = txt.replace('getByName("release") {', 'getByName("release") {\n            isMinifyEnabled = true\n            isShrinkResources = true', 1)
+          if "useLegacyPackaging = true" not in txt:
+              txt = txt.replace("    compileOptions {", "    packaging {\n        jniLibs {\n            useLegacyPackaging = true\n        }\n    }\n    compileOptions {", 1)
+          p.write_text(txt, encoding="utf-8")
+          PY
+      - name: Build release APK (unsigned, signed locally with fixed key)
+        run: |
+          ok=0
+          for attempt in 1 2 3; do
+            if npm run tauri -- android build --apk --target aarch64 --ci; then ok=1; break; fi
+            echo "Android release APK build failed on attempt $attempt, retrying..." >&2
+            sleep 20
+          done
+          if [ "$ok" -ne 1 ]; then exit 1; fi
+          unsigned=$(find src-tauri/gen/android/app/build/outputs/apk -path '*/release/*-unsigned.apk' | head -n 1)
+          : "${unsigned:?Missing unsigned APK}"
+          cp "$unsigned" "$RUNNER_TEMP/diehao-simple-unsigned.apk"
+          ls -lh "$RUNNER_TEMP/diehao-simple-unsigned.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: diehao-simple-unsigned
+          path: ${{ runner.temp }}/diehao-simple-unsigned.apk
+          if-no-files-found: error
+      - name: Publish unsigned APK to prerelease for local signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="simple-0.9.7"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$RUNNER_TEMP/diehao-simple-unsigned.apk" --clobber
+          else
+            gh release create "$tag" "$RUNNER_TEMP/diehao-simple-unsigned.apk" --prerelease --title "叠号精简版 0.9.7 (unsigned, local signing)" --notes "Unsigned APK; final signed APK is produced locally with the fixed signing key. Do not install this unsigned file."
+          fi
