@@ -14223,7 +14223,7 @@ body.wx-col-resizing * {
   filter: blur(68px);
 }
 
-.wx-mobile > *:not(.lg-blobs):not(.inline-modal):not(.wx-top-toast):not(.mobile-bottom-nav) {
+.wx-mobile > *:not(.lg-blobs):not(.inline-modal):not(.wx-top-toast):not(.mobile-bottom-nav):not(.simple-overlay-backdrop):not(.simple-dialog):not(.simple-action-sheet):not(.simple-undo-toast) {
   position: relative;
   z-index: 1;
 }
