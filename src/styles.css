@@ -16575,3 +16575,13 @@ body.wx-split-dragging {
 .simple-undo-toast{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:902;display:flex;align-items:center;gap:12px;background:#2b2620;color:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 .simple-undo-toast span{flex:1;font-size:14px}
 .simple-undo-toast button{border:0;background:transparent;color:#ffd479;font-size:16px;font-weight:700;cursor:pointer;padding:6px 10px}
+
+/* v0.9.9 精简版首屏总览/同步条 */
+.simple-overview-bar{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:10px 14px 0;padding:10px 14px;border-radius:14px;background:rgba(90,120,90,.10);font-size:14px;font-weight:600}
+.simple-overview-hint{font-size:12px;font-weight:400;opacity:.75}
+.simple-sync-bar{display:flex;gap:8px;align-items:center;margin:8px 14px 0;padding:10px 14px;border-radius:14px;background:rgba(70,100,160,.10)}
+.simple-sync-status{flex:1;font-size:13px;line-height:1.35;min-width:0}
+.simple-sync-last{display:block;font-size:12px;opacity:.75}
+.simple-sync-btn{padding:8px 14px;border-radius:10px;border:1px solid rgba(70,100,160,.5);background:rgba(70,100,160,.14);font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.simple-sync-btn.ghost{background:transparent}
+.simple-sync-btn:disabled{opacity:.55;cursor:default}
