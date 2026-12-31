@@ -17816,8 +17816,8 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       lanPullPassDraft: "",
       cloudMode: initialCloudMode,
       cloudProvider: initialCloudProvider,
-      webdavUrlDraft: state.settings.webdav?.url || "",
-      webdavUserDraft: state.settings.webdav?.username ?? "",
+      webdavUrlDraft: state.settings.webdav?.url || "sync.121314.xin:8444",
+      webdavUserDraft: state.settings.webdav?.username || "echoprime",
       webdavPassDraft: state.settings.webdav?.password ?? "",
       webdavFilenameDraft: state.settings.webdav?.filename || "maam-sync.maam",
       cloudAuthHeaderDraft: state.settings.webdav?.authHeaderName ?? "",
@@ -21801,8 +21801,8 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     cur.cloudMode = nextMode;
     cur.cloudProvider = savedUiProvider;
     cur.cloudDraftsByProvider = {};
-    cur.webdavUrlDraft = officialAcct ? officialAcct.serverUrl : (w.url ?? "");
-    cur.webdavUserDraft = officialAcct ? officialAcct.username : (w.username ?? "");
+    cur.webdavUrlDraft = officialAcct ? officialAcct.serverUrl : (w.url || "sync.121314.xin:8444");
+    cur.webdavUserDraft = officialAcct ? officialAcct.username : (w.username || "echoprime");
     cur.webdavPassDraft = w.password ?? "";
     cur.webdavFilenameDraft = w.filename || "maam-sync.maam";
     cur.cloudAuthHeaderDraft = w.authHeaderName ?? "";
