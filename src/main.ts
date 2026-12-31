@@ -2121,7 +2121,7 @@ const CUSTOM_SITE_PRESETS: Array<{ name: string; shortName: string; entryUrl: st
 ];
 
 function customProviderBadgeColor(providerId: string): string {
-  const palette = ["#2563eb", "#7c3aed", "#059669", "#d97706", "#db2777", "#0891b2"];
+  const palette = ["#b56545", "#7c3aed", "#059669", "#d97706", "#db2777", "#0891b2"];
   let hash = 0;
   for (let i = 0; i < providerId.length; i += 1) {
     hash = (hash * 31 + providerId.charCodeAt(i)) >>> 0;
@@ -2391,7 +2391,7 @@ applyTheme();
 const APPEARANCE_STORAGE_KEY = "maam_appearance_v1";
 const ACCENT_PRESETS: Array<{ label: string; color: string }> = [
   { label: "紫罗兰", color: "#6d28d9" },
-  { label: "科技蓝", color: "#2563eb" },
+  { label: "科技蓝", color: "#b56545" },
   { label: "青碧", color: "#0891b2" },
   { label: "翠绿", color: "#10b981" },
   { label: "暖橙", color: "#f97316" },
@@ -2400,7 +2400,7 @@ const ACCENT_PRESETS: Array<{ label: string; color: string }> = [
 ];
 
 const DEFAULT_APPEARANCE: AppearanceConfig = {
-  accent: "#2563eb",
+  accent: "#b56545",
   density: "comfortable",
   glassBlurPx: 28,
   reduceMotion: false,
@@ -5393,7 +5393,7 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
             </div>
             <div class="simple-card-meta">
               ${resolveAccountEmail(acc) ? `<span class="simple-card-email">${escapeHtml(resolveAccountEmail(acc))}</span>` : ""}
-              ${sidebarQuota ? `<span class="simple-card-quota ${sidebarQuota.tone}">${escapeHtml(sidebarQuota.wideText)}${sidebarQuota.resetText ? ` · ${escapeHtml(sidebarQuota.resetText)}` : ""}</span>` : acc.quotaText ? `<span class="simple-card-quota">${escapeHtml(tBackend(acc.quotaText))}</span>` : ""}
+              ${!sidebarQuota && acc.quotaText ? `<span class="simple-card-quota">${escapeHtml(tBackend(acc.quotaText))}</span>` : ""}
               ${pinned ? `<span class="simple-pin-tag">${tHtml("已置顶")}</span>` : ""}
             </div>
             ${renderSidebarQuotaStrip(acc, sidebarQuota)}
@@ -13099,7 +13099,7 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
             </div>
             <div class="simple-card-meta">
               ${resolveAccountEmail(acc) ? `<span class="simple-card-email">${escapeHtml(resolveAccountEmail(acc))}</span>` : ""}
-              ${sidebarQuota ? `<span class="simple-card-quota ${sidebarQuota.tone}">${escapeHtml(sidebarQuota.wideText)}${sidebarQuota.resetText ? ` · ${escapeHtml(sidebarQuota.resetText)}` : ""}</span>` : acc.quotaText ? `<span class="simple-card-quota">${escapeHtml(tBackend(acc.quotaText))}</span>` : ""}
+              ${!sidebarQuota && acc.quotaText ? `<span class="simple-card-quota">${escapeHtml(tBackend(acc.quotaText))}</span>` : ""}
               ${pinned ? `<span class="simple-pin-tag">${tHtml("已置顶")}</span>` : ""}
             </div>
             ${renderSidebarQuotaStrip(acc, sidebarQuota)}
@@ -13256,7 +13256,6 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
     ${conflictsHtml}
     <div class="add-wizard-home-row simple-home-row">
       <button class="add-wizard-big-btn" data-open-add-wizard="1" type="button">${ICON_USER_PLUS}<span>${tHtml("添加账号")}</span><span class="add-wizard-home-hint">${tHtml("扫码最快")}</span></button>
-      <button id="cleanup-invalid-btn" class="simple-cleanup-btn" type="button">${tHtml("清理失效")}</button>
     </div>
     ${(() => {
       const museAccs = state.accounts.filter((a) => a.providerId === "muse");
@@ -13269,11 +13268,13 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
       const syncStatusText = homeSyncHint
         || (syncInd ? `${syncInd.badgeText} · ${syncInd.subtitle}` : t("同步未开启"));
       return `
-    <div class="simple-overview-bar">${tHtml("共 {0} 个账号 · 正常 {1} · 失效 {2}", museAccs.length, museAccs.length - invalidCount, invalidCount)}<span class="simple-overview-hint">${tHtml("长按账号可改名 / 删除")}</span></div>
-    <div class="simple-sync-bar">
+    <div class="simple-status-bar">
+      <span>${tHtml("共 {0} 个账号 · 正常 {1} · 失效 {2}", museAccs.length, museAccs.length - invalidCount, invalidCount)}</span>
       <span class="simple-sync-status">${escapeHtml(syncStatusText)}<span class="simple-sync-last">${escapeHtml(lastSyncText)}</span></span>
       <button id="home-sync-now-btn" class="simple-sync-btn" type="button" ${homeSyncBusy ? "disabled" : ""}>${homeSyncBusy ? tHtml("同步中...") : tHtml("立即同步")}</button>
       <button id="sync-btn" class="simple-sync-btn ghost" type="button">${tHtml("同步设置")}</button>
+      <button id="cleanup-invalid-btn" class="simple-cleanup-link" type="button">${tHtml("清理失效")}</button>
+      <span class="simple-overview-hint">${tHtml("长按账号可改名 / 删除")}</span>
     </div>`;
     })()}
     <div class="mobile-im-scroll">${bodyHtml}</div>
