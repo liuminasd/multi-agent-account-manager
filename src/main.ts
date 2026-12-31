@@ -2628,6 +2628,60 @@ let cleanupSelected = new Set<string>();
 const pendingDeletes = new Map<string, { providerId: string; uuid: string; alias: string; timer: number }>();
 let simpleDeleteConfirm: { providerId: string; uuid: string } | null = null;
 let homeSyncBusy = false;
+// v0.10.3 长期免审批：叠号自身可逆动作常设授权（同步/改名/置顶），删号与系统审批卡永不免
+type AutoApproveAction = "sync" | "rename" | "pin";
+const AUTO_APPROVE_KEY = "maam.simple.autoApprove.v1";
+const AUTO_APPROVE_LOG_KEY = "maam.simple.autoApproveLog.v1";
+interface AutoApproveGrant { enabled: boolean; expiresAtMs: number; failStreak: number }
+function loadAutoApprove(): Record<AutoApproveAction, AutoApproveGrant> {
+  const base: Record<AutoApproveAction, AutoApproveGrant> = {
+    sync: { enabled: false, expiresAtMs: 0, failStreak: 0 },
+    rename: { enabled: false, expiresAtMs: 0, failStreak: 0 },
+    pin: { enabled: false, expiresAtMs: 0, failStreak: 0 },
+  };
+  try {
+    const raw = localStorage.getItem(AUTO_APPROVE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    for (const k of ["sync", "rename", "pin"] as AutoApproveAction[]) {
+      if (parsed && typeof parsed[k] === "object" && parsed[k]) base[k] = { ...base[k], ...parsed[k] };
+    }
+  } catch { /* ignore */ }
+  return base;
+}
+function saveAutoApprove(v: Record<AutoApproveAction, AutoApproveGrant>): void {
+  try { localStorage.setItem(AUTO_APPROVE_KEY, JSON.stringify(v)); } catch { /* ignore */ }
+}
+function autoApproveActive(action: AutoApproveAction): boolean {
+  const g = loadAutoApprove()[action];
+  return g.enabled && (g.expiresAtMs === 0 || g.expiresAtMs > Date.now());
+}
+function logAutoApprove(action: AutoApproveAction, target: string, ok: boolean): void {
+  if (!autoApproveActive(action)) return;
+  try {
+    const raw = localStorage.getItem(AUTO_APPROVE_LOG_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    list.unshift({ atMs: Date.now(), action, target, ok });
+    localStorage.setItem(AUTO_APPROVE_LOG_KEY, JSON.stringify(list.slice(0, 100)));
+  } catch { /* ignore */ }
+  const all = loadAutoApprove();
+  if (ok) { all[action].failStreak = 0; }
+  else {
+    all[action].failStreak += 1;
+    if (all[action].failStreak >= 3) {
+      all[action].enabled = false;
+      all[action].failStreak = 0;
+      homeSyncHint = t("免审批已自动关闭：{0} 连续失败 3 次，恢复逐次确认", action);
+    }
+  }
+  saveAutoApprove(all);
+}
+function loadAutoApproveLog(): Array<{ atMs: number; action: string; target: string; ok: boolean }> {
+  try {
+    const raw = localStorage.getItem(AUTO_APPROVE_LOG_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch { return []; }
+}
 let homeSyncHint = "";
 // 登录邮箱本地缓存：后端无独立邮箱字段，自动备注名即邮箱；改名前先存下，改名后卡片仍常显邮箱行
 const SIMPLE_ACCOUNT_EMAILS_KEY = "maam.simple.accountEmails.v1";
@@ -9366,6 +9420,27 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
           </div>
         </div>
       </div>
+      ${(() => {
+        const grants = loadAutoApprove();
+        const rows: Array<[AutoApproveAction, string]> = [["sync", "同步"], ["rename", "改名"], ["pin", "置顶"]];
+        const logs = loadAutoApproveLog().slice(0, 10);
+        return `<div class="appearance-section">
+        <div class="appearance-row-head"><div>
+          <div class="appearance-title">${tHtml("长期免审批")}</div>
+          <div class="appearance-sub">${tHtml("开启后同类可逆动作不再弹确认；删号永远二次确认，系统审批卡不自动批。连续失败 3 次自动关闭。")}</div>
+        </div></div>
+        ${rows.map(([act, label]) => `<label class="setting-row"><span class="setting-label">${tHtml(label)}${grants[act].enabled && grants[act].expiresAtMs ? `（${tHtml("到期")} ${escapeHtml(formatLocalDateTime(grants[act].expiresAtMs))}）` : ""}</span><input type="checkbox" class="setting-checkbox" data-autoapprove="${act}" ${grants[act].enabled ? "checked" : ""} /></label>`).join("")}
+        <label class="setting-row"><span class="setting-label">${tHtml("授权期限")}</span>
+          <select id="autoapprove-duration" class="modal-input setting-select">
+            <option value="7">${tHtml("7 天")}</option>
+            <option value="30" selected>${tHtml("30 天")}</option>
+            <option value="0">${tHtml("长期")}</option>
+          </select></label>
+        <div class="setting-row"><button id="autoapprove-revoke-all" class="btn" type="button">${tHtml("撤销全部授权")}</button>
+        <button id="autoapprove-clear-log" class="btn" type="button">${tHtml("清空日志")}</button></div>
+        <div class="appearance-sub">${logs.length ? logs.map((l) => `${escapeHtml(formatLocalDateTime(l.atMs))} ${escapeHtml(l.action)} ${escapeHtml(l.target)} ${l.ok ? "✓" : "✗"}`).join("<br/>") : tHtml("暂无免批记录")}</div>
+      </div>`;
+      })()}
       <div class="appearance-section">
         <div class="appearance-row-head">
           <div>
@@ -13274,6 +13349,7 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
       <button id="home-sync-now-btn" class="simple-sync-btn" type="button" ${homeSyncBusy ? "disabled" : ""}>${homeSyncBusy ? tHtml("同步中...") : tHtml("立即同步")}</button>
       <button id="sync-btn" class="simple-sync-btn ghost" type="button">${tHtml("同步设置")}</button>
       <button id="cleanup-invalid-btn" class="simple-cleanup-link" type="button">${tHtml("清理失效")}</button>
+      <button id="pending-approval-entry-btn" class="simple-sync-btn ghost" type="button">${tHtml("审批卡")}</button>
       <span class="simple-overview-hint">${tHtml("长按账号可改名 / 删除")}</span>
     </div>`;
     })()}
@@ -18552,6 +18628,34 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     });
   });
 
+  document.querySelectorAll<HTMLInputElement>("[data-autoapprove]").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      const act = cb.dataset.autoapprove as AutoApproveAction;
+      const days = Number(document.querySelector<HTMLSelectElement>("#autoapprove-duration")?.value ?? "30");
+      const all = loadAutoApprove();
+      all[act] = { enabled: cb.checked, expiresAtMs: cb.checked && days > 0 ? Date.now() + days * 86400000 : 0, failStreak: 0 };
+      saveAutoApprove(all);
+      rerenderPreservingScroll();
+    });
+  });
+  document.querySelector("#autoapprove-revoke-all")?.addEventListener("click", () => {
+    const all = loadAutoApprove();
+    for (const k of ["sync", "rename", "pin"] as AutoApproveAction[]) all[k].enabled = false;
+    saveAutoApprove(all);
+    rerenderPreservingScroll();
+  });
+  document.querySelector("#autoapprove-clear-log")?.addEventListener("click", () => {
+    try { localStorage.removeItem(AUTO_APPROVE_LOG_KEY); } catch { /* ignore */ }
+    rerenderPreservingScroll();
+  });
+  document.querySelector("#pending-approval-entry-btn")?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    const acc = state.accounts.find((a) => a.providerId === "muse");
+    if (!acc) return;
+    viewMode = "provider";
+    void callCommand("switch_account", { providerId: acc.providerId, uuid: acc.uuid }, null);
+  });
+
   document.querySelectorAll<HTMLButtonElement>("[data-chat-sort-toggle]").forEach((btn) => {
     btn.addEventListener("click", (ev) => {
       ev.stopPropagation();
@@ -18702,6 +18806,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       const itemId = btn.dataset.desktopPinId;
       if (!itemId) return;
       toggleDesktopPin(itemId);
+      logAutoApprove("pin", itemId, true);
       rerenderPreservingScroll();
     });
   });
@@ -24555,6 +24660,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         proxyPoolNodeId: acc.proxyPoolNodeId ?? "",
         proxyViaRelay: Boolean(acc.proxyViaRelay),
       });
+      logAutoApprove("rename", `${acc.alias} → ${alias}`, Boolean(saved));
       if (saved) {
         simpleRename = null;
         render();
@@ -24580,8 +24686,10 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         snapshot = await invoke<ManagerSnapshot>("self_hosted_sync_pull_events_now");
         syncViewModeFromSnapshot(snapshot);
         homeSyncHint = snapshot.settings.webdav?.lastSyncStatus || t("同步完成");
+        logAutoApprove("sync", "home", true);
       } catch (err) {
         homeSyncHint = t("同步失败：{0}", String(err));
+        logAutoApprove("sync", "home", false);
       } finally {
         homeSyncBusy = false;
         render();
