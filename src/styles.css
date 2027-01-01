@@ -16598,3 +16598,13 @@ body.wx-split-dragging {
 .simple-status-bar .simple-cleanup-link{border:0;background:transparent;color:#b23a2e;font-size:13px;cursor:pointer;padding:5px 4px}
 .mobile-search-bar{padding-top:4px;padding-bottom:4px}
 .mobile-search-input{font-size:14px}
+
+/* v0.10.4 防串号 */
+.simple-dup-tag{color:#fff;background:#b23a2e;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700}
+.simple-identity-banner{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:8px 14px 0;padding:10px 14px;border-radius:12px;background:rgba(181,101,69,.12);border:1px solid rgba(181,101,69,.35)}
+.simple-identity-banner.dup{background:rgba(178,58,46,.10);border-color:rgba(178,58,46,.55)}
+.simple-identity-name{font-size:18px;font-weight:800}
+.simple-identity-email{font-family:ui-monospace,monospace;font-size:14px}
+.simple-identity-warn{color:#b23a2e;font-weight:800;font-size:14px}
+.simple-invalid-tag{color:#b23a2e;font-weight:700;font-size:12px}
+.simple-identity-state{font-size:13px;opacity:.85}

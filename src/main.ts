@@ -2705,6 +2705,41 @@ function resolveAccountEmail(acc: AccountRecord): string {
   if (EMAIL_LIKE_RE.test(acc.alias.trim())) { rememberAccountEmail(acc); return acc.alias.trim(); }
   return loadSimpleAccountEmails()[`${acc.providerId}:${acc.uuid}`] ?? "";
 }
+// v0.10.4 防串号：同 uuid 或同登录邮箱出现多次 = 疑似串号（同步灌错槽位）
+function duplicateMuseAccountKeys(state: ManagerSnapshot): Set<string> {
+  const seen = new Map<string, string>(); const dup = new Set<string>();
+  for (const a of state.accounts.filter((x) => x.providerId === "muse")) {
+    const key = `${a.providerId}:${a.uuid}`;
+    for (const id of [a.uuid, resolveAccountEmail(a).toLowerCase()].filter(Boolean)) {
+      const prev = seen.get(id);
+      if (prev && prev !== key) { dup.add(prev); dup.add(key); } else seen.set(id, key);
+    }
+  }
+  return dup;
+}
+function renderDupTag(state: ManagerSnapshot, acc: AccountRecord): string {
+  return duplicateMuseAccountKeys(state).has(`${acc.providerId}:${acc.uuid}`)
+    ? `<span class="simple-dup-tag">${tHtml("疑似串号")}</span>` : "";
+}
+// v0.10.6 出错原因明说：只按已有后端状态分类，拿不到标未知
+function accountStatusReason(state: ManagerSnapshot, acc: AccountRecord): string {
+  const err = findAccountPageError(state, acc) ?? "";
+  if (/真人|验证|captcha|verify|challenge/i.test(err)) return t("待真人验证");
+  if (/网络|超时|代理|节点|连接|timeout|network|proxy|connect/i.test(err)) return t("节点不通");
+  if (acc.authState === "logged_out") return t("掉登录，需重登");
+  if (err) return t("异常：{0}", err.slice(0, 40));
+  const presence = resolveAccountPresence(state, acc);
+  if (presence.state === "offline") return t("状态未知，点进去看");
+  if (presence.state === "limited") return t("已限额");
+  if (presence.state === "online") return t("正常");
+  return t("待检测");
+}
+// v0.10.5 当前账号大字身份条
+function renderIdentityBanner(state: ManagerSnapshot, acc: AccountRecord): string {
+  const email = resolveAccountEmail(acc);
+  const dup = duplicateMuseAccountKeys(state).has(`${acc.providerId}:${acc.uuid}`);
+  return `<div class="simple-identity-banner ${dup ? "dup" : ""}"><span class="simple-identity-name">${tHtml("当前账号：{0}", localizeAccountAlias(acc.alias))}</span>${email ? `<span class="simple-identity-email">${escapeHtml(email)}</span>` : ""}<span class="simple-identity-state">${escapeHtml(accountStatusReason(state, acc))}</span>${dup ? `<span class="simple-identity-warn">${tHtml("警告：与另一条目疑似同一登录态，先核对再发消息")}</span>` : ""}</div>`;
+}
 let mobileContactQuery = "";
 let mobileMessagesQuery = "";
 let mobileGroupToolsOpen = false;
@@ -5435,7 +5470,7 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
           <div class="wx-chat-body">
             <div class="wx-chat-top">
               <span class="wx-chat-name">${escapeHtml(localizeAccountAlias(acc.alias))}</span>
-              ${presence.state === "offline" ? `<span class="simple-invalid-tag">${tHtml("已失效")}</span>` : ""}
+              ${presence.state === "offline" ? `<span class="simple-invalid-tag">${escapeHtml(accountStatusReason(state, acc))}</span>` : ""}${renderDupTag(state, acc)}
               ${timeText ? `<span class="wx-chat-time">${escapeHtml(timeText)}</span>` : ""}
             </div>
             <div class="wx-chat-sub">
@@ -6472,6 +6507,7 @@ function renderDesktopStageArea(
             ${winControls}
           </div>
         </header>
+        ${renderIdentityBanner(state, activeAcc)}
         <div class="wx-stage-split">
           <div class="wx-webview-mount-hole"></div>
           ${drawerOpen ? renderDesktopDetailDrawer(state, provider, false) : ""}
@@ -13161,7 +13197,7 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
           <div class="wx-chat-body">
             <div class="wx-chat-top">
               <span class="wx-chat-name">${escapeHtml(localizeAccountAlias(acc.alias))}</span>
-              <span class="wx-brand-tag ${lightweight ? "proto" : "web"}">${escapeHtml(localizeProviderShortName(prov))}${lightweight ? t(" ⚡协议") : t(" · 网页")}</span>
+              <span class="wx-brand-tag ${lightweight ? "proto" : "web"}">${escapeHtml(localizeProviderShortName(prov))}${lightweight ? t(" ⚡协议") : t(" · 网页")}</span>${presence.state === "offline" ? `<span class="simple-invalid-tag">${escapeHtml(accountStatusReason(state, acc))}</span>` : ""}${renderDupTag(state, acc)}
               ${timeText ? `<span class="wx-chat-time">${escapeHtml(timeText)}</span>` : ""}
             </div>
             <div class="wx-chat-sub">
@@ -13332,6 +13368,7 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
     <div class="add-wizard-home-row simple-home-row">
       <button class="add-wizard-big-btn" data-open-add-wizard="1" type="button">${ICON_USER_PLUS}<span>${tHtml("添加账号")}</span><span class="add-wizard-home-hint">${tHtml("扫码最快")}</span></button>
     </div>
+    ${(() => { const cur = findAccountRecord(state, state.activeAccount); return cur && cur.providerId === "muse" ? renderIdentityBanner(state, cur) : ""; })()}
     ${(() => {
       const museAccs = state.accounts.filter((a) => a.providerId === "muse");
       const invalidCount = museAccs.filter((a) => isAccountInvalid(state, a)).length;
