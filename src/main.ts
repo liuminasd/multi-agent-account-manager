@@ -2363,13 +2363,13 @@ function applyTheme(): void {
   }).catch(() => {});
 }
 
-function themeLabel(mode: ThemeMode): string {
+export function themeLabel(mode: ThemeMode): string {
   if (mode === "dark") return t("深色");
   if (mode === "light") return t("浅色");
   return t("跟随");
 }
 
-function themeIcon(mode: ThemeMode): string {
+export function themeIcon(mode: ThemeMode): string {
   if (mode === "dark") return ICON_THEME_DARK;
   if (mode === "light") return ICON_THEME_LIGHT;
   return ICON_THEME_SYSTEM;
@@ -5109,7 +5109,6 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
         <span class="glass-topbar-title">${tHtml("叠号")}</span>
         <div class="lg-topbar-nav-chips">
           <button class="lg-topbar-chip ${desktopTab === "contacts" ? "active" : ""}" data-desktop-tab="contacts" type="button">${tHtml("通讯录")}</button>
-          <button class="lg-topbar-chip ${desktopTab === "notes" ? "active" : ""}" data-desktop-tab="notes" type="button">${tHtml("笔记本")}</button>
           ${extTabsHtml}
           ${renderSponsorsTopbarChip()}
           ${renderWelfareTopbarChip()}
@@ -5155,7 +5154,6 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
           return `<button id="open-account-btn" class="glass-account-pill is-logged-in" title="${tHtml("管理叠号账号：{0}", acctName)}" type="button"><span class="glass-account-avatar">${escapeHtml(initial)}</span><span class="glass-account-name">${escapeHtml(acctName)}</span>${isPro ? `<span class="account-pro-badge">PRO</span>` : ""}</button>`;
         })()}
         <button id="sync-btn" class="glass-icon-pill ${syncInd?.dotClass === "online" ? "active" : ""}" title="${escapeHtml(syncInd ? syncInd.tooltip : t("多端加密同步"))}" type="button">${ICON_SYNC}</button>
-        ${updateState.result?.hasUpdate ? `<button id="check-update-btn" class="lg-topbar-chip active" title="${tHtml("发现新版本")}" type="button">${tHtml("更新")}</button>` : ""}
         ${winControls}
       </div>
     </header>
@@ -5847,7 +5845,6 @@ function renderDesktopContactsTab(
   const alertCount = collectDashboardAlertItems(state).length;
   return `
     <div class="wx-contacts-toolbar">
-      <button id="smart-switch-btn" class="wx-tool-chip" title="${tHtml("智能切到 {0} 最高额度账号", escapeHtml(localizeProviderShortName(provider)))}" type="button">${ICON_BOLT}<span>${tHtml("智能切号")}</span></button>
       <button id="sort-quota-btn" class="wx-tool-chip" title="${tHtml("按剩余额度降序排列 {0}", escapeHtml(localizeProviderShortName(provider)))}" type="button">${ICON_SORT}<span>${tHtml("额度排序")}</span></button>
       <button id="sync-all-btn" class="wx-tool-chip" title="${tHtml("刷新全平台可用额度")}" type="button">${ICON_REFRESH}<span>${tHtml("刷额度")}</span></button>
       <button id="open-dashboard-btn" class="wx-tool-chip ${alertCount > 0 ? "has-alert" : ""}" title="${tHtml("额度与登录态总览看板")}" type="button"><span>${tHtml("总览")}</span>${alertCount > 0 ? `<span class="wx-tool-alert-dot">${alertCount > 99 ? "99+" : alertCount}</span>` : ""}</button>
@@ -6488,7 +6485,7 @@ function renderDesktopStageArea(
             ${modeHtml}
             ${
               presence.state === "limited"
-                ? `<button class="wx-limit-switch-btn" data-smart-switch-provider="${escapeHtml(activeAcc.providerId)}" type="button" title="${tHtml("当前账号已达限额，点击智能切到有余量的账号")}">${tHtml("已限额{0} · 智能切号", presence.resetText ? ` · ${escapeHtml(presence.resetText)}` : "")}</button>`
+                ? ``
                 : activeAcc.quotaText
                   ? `<span class="wx-stage-quota-pill ${quotaState.status}">${escapeHtml(tBackend(activeAcc.quotaText))}</span>`
                   : ""
@@ -9270,13 +9267,6 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                 <span class="add-wizard-option-desc">${tHtml("在这台设备直接新增 Muse 账号，再按页面提示登录。先确认该账号的登录邮箱，别拿任务邮箱乱试。")}</span>
               </span>
             </button>
-            <button class="add-wizard-option" data-add-wizard-choice="import" type="button">
-              <span class="add-wizard-option-icon">${ICON_SYNC}</span>
-              <span class="add-wizard-option-text">
-                <span class="add-wizard-option-title">${tHtml("导入备份")}</span>
-                <span class="add-wizard-option-desc">${tHtml("导入之前导出的 .maam 加密备份，增量合并，不覆盖已有账号。")}</span>
-              </span>
-            </button>
           </div>
           <div class="add-wizard-alert">${tHtml("安全提醒：同步二维码等于登录凭据，只在自己设备之间扫，一次性、短时效，用完即关；不要截图外发，不要发到聊天里。")}</div>
           <div class="modal-footer">
@@ -9425,10 +9415,8 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
     const isMobile = isMobilePlatform(state.platform);
     const settingsTabs: Array<{ id: SettingsTab; label: string }> = [
       { id: "general", label: t("常规") },
-      { id: "appearance", label: t("外观") },
       { id: "automation", label: t("智能与保活") },
       { id: "notifications", label: t("消息提醒") },
-      ...(!isMobile ? [{ id: "integrations" as const, label: t("扩展与通道") }] : []),
       { id: "network" as const, label: t("网络与诊断") },
     ];
     const requestedTab = modal.tab;
@@ -10104,13 +10092,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
     const batchItems = isBatch
       ? parseBatchCookieItems(accountModal.batchTextDraft ?? "", accountModal.batchFiles ?? [])
       : [];
-    const advancedOpen =
-      isBatch ||
-      Boolean(modal.proxyDraft?.trim()) ||
-      Boolean(modal.timezoneDraft?.trim()) ||
-      Boolean(modal.cookieDraft?.trim()) ||
-      Boolean(accountModal.proxyPoolIdDraft) ||
-      Boolean(testRes);
+    void testRes;
     const pools = state.proxyPools ?? [];
     const selectedPool = accountModal.proxyPoolIdDraft
       ? pools.find((pl) => pl.id === accountModal.proxyPoolIdDraft) ?? null
@@ -10136,28 +10118,10 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       <div class="${modalOverlayClass()}" role="dialog" aria-modal="true">
         <div class="modal-card${creating ? " add-account-simple-card" : ""}">
           <div class="modal-title">${title}</div>
-          ${creating && !isBatch ? `<div class="add-account-simple-desc">${tHtml("什么都不用填，点「创建并打开」后按页面提示登录。备注名只是方便区分账号。")}</div>` : ""}
-          ${creating && hasProExtensions() ? `
-            <div class="settings-tabs" role="tablist" style="margin-bottom:10px;">
-              <button class="settings-tab-btn${!isBatch ? " active" : ""}" type="button" data-add-mode="single" ${saving ? "disabled" : ""}>${tHtml("单个创建")}</button>
-              <button class="settings-tab-btn${isBatch ? " active" : ""}" type="button" data-add-mode="batch" ${saving ? "disabled" : ""}>${tHtml("批量导入 Cookie")}</button>
-            </div>
-          ` : ""}
+          ${creating && !isBatch ? `<div class="add-account-simple-desc">${tHtml("什么都不用填，点「创建并打开」后用邮箱或扫码登录。备注名只是方便区分账号。")}</div>` : ""}
           ${!isBatch ? `<input id="modal-alias-input" class="modal-input add-account-alias-input" maxlength="60" placeholder="${aliasPlaceholder}" aria-label="${tHtml("备注名称")}" value="${escapeHtml(modal.draft)}" ${saving ? "disabled" : ""} />` : ""}
-          ${creating ? `<details class="modal-advanced" ${advancedOpen ? "open" : ""}><summary class="modal-advanced-summary"><span>${tHtml("高级设置")}</span><span class="modal-advanced-hint">${tHtml("代理 / 时区 / Cookie，一般不用管")}</span></summary><div class="modal-advanced-body">` : ""}
+          ${creating ? `<div class="modal-advanced-hidden" style="display:none" aria-hidden="true">` : ""}
           ${supportsProxy ? `
-            ${pools.length > 0 ? `
-              <label class="modal-desc" for="modal-proxy-pool-select">${tHtml("代理方式（绑定代理池或使用独立代理）")}</label>
-              <select id="modal-proxy-pool-select" class="modal-input modal-select" ${saving || proxyTesting ? "disabled" : ""}>
-                <option value="" ${!selectedPool ? "selected" : ""}>${tHtml("不使用代理池（独立代理 / 系统直连）")}</option>
-                ${pools
-                  .map(
-                    (pl) =>
-                      `<option value="${escapeHtml(pl.id)}" ${accountModal.proxyPoolIdDraft === pl.id ? "selected" : ""}>${tHtml(pl.dynamicRotating ? "代理池 · {0} [动态]" : "代理池 · {0}", escapeHtml(pl.name))}</option>`
-                  )
-                  .join("")}
-              </select>
-            ` : ""}
             ${
               selectedPool
                 ? `
@@ -10271,7 +10235,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
             `}
           </div>
           `}
-          ${creating ? `</div></details>` : ""}
+          ${creating ? `</div>` : ""}
           ${modal.error ? `<div id="modal-error-box" class="update-error-box" role="alert">${escapeHtml(tBackend(modal.error))}</div>` : ""}
           <div class="modal-footer">
             ${!creating && currentAcc ? `<div class="modal-footer-left"><button id="modal-clear-data-btn" class="btn danger-outline" type="button" ${saving ? "disabled" : ""}>${modal.confirmClear ? t("确认清空？") : t("清空登录缓存")}</button><button class="btn danger-outline" data-provider-id="${escapeHtml(currentAcc.providerId)}" data-remove-uuid="${escapeHtml(currentAcc.uuid)}" type="button" ${saving ? "disabled" : ""}>${tHtml("移除账号")}</button></div>` : ""}
@@ -12353,7 +12317,6 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
     }
     const quickCmds: Array<{ label: string; tag: string; action: string }> = [
       { label: state.cloudAccount?.loggedIn ? t("管理叠号账号与设备") : t("登录 / 注册叠号账号"), tag: t("账号"), action: "open-account" },
-      { label: t("打开外观与毛玻璃设置"), tag: t("设置"), action: "open-appearance" },
       { label: t("切换浅色 / 深色主题"), tag: t("主题"), action: "cycle-theme" },
     ];
     for (const qc of quickCmds) {
@@ -12913,8 +12876,7 @@ export function renderMobileQuickMenu(state: ManagerSnapshot): string {
   return `
     <div id="mobile-quick-backdrop" class="mobile-quick-backdrop"></div>
     <div class="mobile-quick-menu" role="menu">
-      <button class="mobile-quick-item" data-open-add-wizard="1" type="button">${ICON_USER_PLUS}<span>${tHtml("添加账号（扫码 / 邮箱 / 导入）")}</span></button>
-      <button class="mobile-quick-item" data-quick-action="create-group" type="button">${ICON_GROUP}<span>${tHtml("发起群聊")}</span></button>
+      <button class="mobile-quick-item" data-open-add-wizard="1" type="button">${ICON_USER_PLUS}<span>${tHtml("添加账号（扫码 / 邮箱）")}</span></button>
       ${enabledProviders
         .map((p) => {
           const unsupported = isUnsupportedProvider(p);
@@ -13394,7 +13356,7 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
   `;
 }
 
-function renderMobileContactsTab(state: ManagerSnapshot): string {
+export function _renderMobileContactsTabUnused(state: ManagerSnapshot): string {
   const conflictsHtml = renderConflictsHtml(state);
   const query = mobileContactQuery.trim().toLowerCase();
   const forceExpand = query.length > 0;
@@ -13608,7 +13570,7 @@ function renderMobileContactsTab(state: ManagerSnapshot): string {
 }
 
 function renderMobileMeTab(state: ManagerSnapshot): string {
-  const hasUpdate = Boolean(updateState.result?.hasUpdate);
+  void updateState; // v0.10.8 检查更新入口已砍
   const extCount = (state.externalAgents ?? []).length;
   void extCount;
 
@@ -13692,14 +13654,6 @@ function renderMobileMeTab(state: ManagerSnapshot): string {
             })()}
             <span class="me-cell-arrow">›</span>
           </button>
-          <button id="create-group-btn" class="me-cell" type="button">
-            <span class="me-cell-icon">${ICON_GROUP}</span>
-            <span class="me-cell-main">
-              <span class="me-cell-label">${tHtml("发起多账号群聊")}</span>
-              <span class="me-cell-sub">${tHtml("多模型并行 / 评审 / A2A 接力")}</span>
-            </span>
-            <span class="me-cell-arrow">›</span>
-          </button>
         </div>
 
 
@@ -13713,29 +13667,13 @@ function renderMobileMeTab(state: ManagerSnapshot): string {
             </span>
             <span class="me-cell-arrow">›</span>
           </button>
-          <button id="theme-toggle-btn" class="me-cell" type="button">
-            <span class="me-cell-icon">${themeIcon(themeMode)}</span>
-            <span class="me-cell-main">
-              <span class="me-cell-label">${tHtml("外观主题")}</span>
-            </span>
-            <span class="me-cell-val">${themeLabel(themeMode)}</span>
-            <span class="me-cell-arrow">›</span>
-          </button>
           <div class="me-cell" role="note">
             <span class="me-cell-icon">${ICON_SETTINGS}</span>
             <span class="me-cell-main">
               <span class="me-cell-label">${tHtml("版本")}</span>
-              <span class="me-cell-sub">v0.10.0 精简版（只留 Muse）· Fork feat/qr-add-wizard</span>
+              <span class="me-cell-sub">精简版（只留 Muse）· Fork feat/qr-add-wizard</span>
             </span>
           </div>
-          <button id="check-update-btn" class="me-cell" type="button">
-            <span class="me-cell-icon">${ICON_UPDATE}</span>
-            <span class="me-cell-main">
-              <span class="me-cell-label">${tHtml("检查更新")}</span>
-            </span>
-            ${hasUpdate ? `<span class="me-update-badge">v${escapeHtml(updateState.result!.latestVersion)}</span>` : ""}
-            <span class="me-cell-arrow">›</span>
-          </button>
         </div>
       </div>
     </div>
@@ -14647,7 +14585,6 @@ function renderNativeDirectStageCard(
         ? `
           <div class="wx-limit-banner">
             <span>${tHtml("当前账号额度已耗尽{0}，建议切换同平台有余量账号。", presence.resetText ? `（${escapeHtml(presence.resetText)}）` : "")}</span>
-            <button class="wx-limit-switch-btn" data-smart-switch-provider="${escapeHtml(acc.providerId)}" type="button">${tHtml("一键智能切号")}</button>
           </div>
         `
         : "";
@@ -17104,12 +17041,11 @@ function render(): void {
         </div>
       `;
     } else {
+      // v0.10.7 砍群聊导航：底部只剩账号/设置，旧 contacts 状态回落账号页
       const mobileBodyHtml =
-        mobileTab === "messages"
-          ? renderMobileMessagesTab(snapshot)
-          : mobileTab === "me"
-            ? renderMobileMeTab(snapshot)
-            : renderMobileContactsTab(snapshot);
+        mobileTab === "me"
+          ? renderMobileMeTab(snapshot)
+          : renderMobileMessagesTab(snapshot);
       root.innerHTML = `
         <div class="mobile-shell mobile-im-shell wx-mobile">
           <div class="lg-blobs lg-blobs-mobile" aria-hidden="true">
@@ -17122,10 +17058,6 @@ function render(): void {
             <button class="mobile-nav-item ${mobileTab === "messages" ? "active" : ""}" data-mobile-tab="messages" type="button">
               <span class="mobile-nav-icon">${ICON_CHAT_BUBBLE}${unreadTotal > 0 ? renderUnreadBadgeHtml(unreadTotal, "wx-unread-badge mobile-nav-badge") : anyGroupNeedsAuth ? `<span class="warn-dot" aria-hidden="true"></span>` : ""}</span>
               <span class="mobile-nav-label">${tHtml("账号")}</span>
-            </button>
-            <button class="mobile-nav-item ${mobileTab === "contacts" ? "active" : ""}" data-mobile-tab="contacts" type="button">
-              <span class="mobile-nav-icon">${ICON_CONTACTS}</span>
-              <span class="mobile-nav-label">${tHtml("群聊")}</span>
             </button>
             <button class="mobile-nav-item ${mobileTab === "me" ? "active" : ""}" data-mobile-tab="me" type="button">
               <span class="mobile-nav-icon">${ICON_ME}${hasAppUpdate ? `<span class="update-dot" aria-hidden="true"></span>` : ""}</span>
