@@ -2631,6 +2631,10 @@ let homeSyncBusy = false;
 // v0.10.3 长期免审批：叠号自身可逆动作常设授权（同步/改名/置顶），删号与系统审批卡永不免
 type AutoApproveAction = "sync" | "rename" | "pin";
 const AUTO_APPROVE_KEY = "maam.simple.autoApprove.v1";
+const FONT_SCALE_KEY = "maam.simple.fontScale.v1";
+function loadFontScale(): string { try { return localStorage.getItem(FONT_SCALE_KEY) || "m"; } catch { return "m"; } }
+function applyFontScale(v: string): void { try { localStorage.setItem(FONT_SCALE_KEY, v); } catch { /* ignore */ } document.documentElement.dataset.fontScale = v; }
+applyFontScale(loadFontScale());
 const AUTO_APPROVE_LOG_KEY = "maam.simple.autoApproveLog.v1";
 interface AutoApproveGrant { enabled: boolean; expiresAtMs: number; failStreak: number }
 function loadAutoApprove(): Record<AutoApproveAction, AutoApproveGrant> {
@@ -9466,6 +9470,21 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       </div>`;
       })()}
       <div class="appearance-section">
+        <div class="appearance-row-head"><div>
+          <div class="appearance-title">${tHtml("字号与数据")}</div>
+          <div class="appearance-sub">${tHtml("字号四档即时生效；诊断导出自动打码不含密码令牌；设置备份只含字号与免审批开关。")}</div>
+        </div>
+        <div class="appearance-seg" role="group">
+          ${[["s","小"],["m","中"],["l","大"],["xl","特大"]].map(([v,l]) => `<button class="appearance-seg-btn ${loadFontScale()===v?"active":""}" data-font-scale="${v}" type="button">${tHtml(l)}</button>`).join("")}
+        </div></div>
+        <div class="setting-row">
+          <button id="simple-diagnostic-btn" class="btn" type="button">${tHtml("导出诊断（打码）")}</button>
+          <button id="simple-settings-backup-btn" class="btn" type="button">${tHtml("备份设置")}</button>
+          <label class="btn" style="cursor:pointer">${tHtml("恢复设置")}<input id="simple-settings-restore" type="file" accept="application/json" hidden /></label>
+        </div>
+        <div class="appearance-sub">${tHtml("电脑端快捷键：Ctrl+1~9 切号、Ctrl+K 搜索、Ctrl+↑/↓ 上下切号、Ctrl+/- 缩放。")}</div>
+      </div>
+      <div class="appearance-section">
         <div class="appearance-row-head">
           <div>
             <div class="appearance-title">${tHtml("翻译与 Agent 账号")}</div>
@@ -13344,6 +13363,7 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
       return `
     <div class="simple-status-bar">
       <span>${tHtml("共 {0} 个账号 · 正常 {1} · 失效 {2}", museAccs.length, museAccs.length - invalidCount, invalidCount)}</span>
+      ${(() => { const low = museAccs.filter((a) => /9\d%|100%|已用尽|额度不足/.test(a.quotaText || "")).length; return low ? `<span class="simple-quota-warn">${tHtml("⚠ {0} 个账号额度快用完", low)}</span>` : ""; })()}
       <span class="simple-sync-status">${escapeHtml(syncStatusText)}<span class="simple-sync-last">${escapeHtml(lastSyncText)}</span></span>
       <button id="home-sync-now-btn" class="simple-sync-btn" type="button" ${homeSyncBusy ? "disabled" : ""}>${homeSyncBusy ? tHtml("同步中...") : tHtml("立即同步")}</button>
       <button id="sync-btn" class="simple-sync-btn ghost" type="button">${tHtml("同步设置")}</button>
@@ -18615,6 +18635,32 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
   });
   document.querySelector("#autoapprove-clear-log")?.addEventListener("click", () => {
     try { localStorage.removeItem(AUTO_APPROVE_LOG_KEY); } catch { /* ignore */ }
+    rerenderPreservingScroll();
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-font-scale]").forEach((btn) => {
+    btn.addEventListener("click", () => { applyFontScale(btn.dataset.fontScale || "m"); rerenderPreservingScroll(); });
+  });
+  const downloadJson = (name: string, data: unknown) => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  document.querySelector("#simple-diagnostic-btn")?.addEventListener("click", () => {
+    const mask = (e: string) => e.replace(/^(.).*(@.*)$/, "$1***$2");
+    downloadJson("diehao-diagnostic.json", {
+      at: new Date().toISOString(), platform: state.platform,
+      accounts: state.accounts.filter((a) => a.providerId === "muse").map((a) => ({
+        alias: a.alias.includes('@') ? mask(a.alias) : a.alias, email: mask(resolveAccountEmail(a) || ""), invalid: isAccountInvalid(state, a), quota: a.quotaText,
+      })),
+      fontScale: loadFontScale(),
+    });
+  });
+  document.querySelector("#simple-settings-backup-btn")?.addEventListener("click", () => {
+    downloadJson("diehao-settings.json", { fontScale: loadFontScale(), autoApprove: loadAutoApprove() });
+  });
+  document.querySelector<HTMLInputElement>("#simple-settings-restore")?.addEventListener("change", async (ev) => {
+    const f = (ev.currentTarget as HTMLInputElement).files?.[0]; if (!f) return;
+    try { const d = JSON.parse(await f.text()); if (d.fontScale) applyFontScale(String(d.fontScale)); if (d.autoApprove) saveAutoApprove(d.autoApprove); } catch { /* ignore bad file */ }
     rerenderPreservingScroll();
   });
   document.querySelector("#pending-approval-entry-btn")?.addEventListener("click", (ev) => {

@@ -16608,3 +16608,29 @@ body.wx-split-dragging {
 .simple-identity-warn{color:#b23a2e;font-weight:800;font-size:14px}
 .simple-invalid-tag{color:#b23a2e;font-weight:700;font-size:12px}
 .simple-identity-state{font-size:13px;opacity:.85}
+
+/* v0.11.0 一次性大改：平板/电脑适配+细节功能 */
+:root{--simple-font:15px}
+:root[data-font-scale="s"]{--simple-font:14px}
+:root[data-font-scale="l"]{--simple-font:17px}
+:root[data-font-scale="xl"]{--simple-font:19px}
+.simple-status-bar,.simple-identity-banner,.simple-card-meta,.account-alias{font-size:var(--simple-font)}
+.simple-op-btn{min-height:44px;padding:8px 16px}
+.simple-sync-btn{min-height:44px}
+.add-wizard-big-btn{min-height:56px}
+.mobile-bottom-nav button{min-height:56px}
+.mobile-search-input{min-height:48px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid rgba(181,101,69,.55);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.empty-list{padding:48px 24px;text-align:center;line-height:1.7}
+.simple-quota-warn{color:#b23a2e;font-weight:800}
+.simple-op-btn.danger{opacity:.75;font-size:12px;padding:8px 10px}
+@media (min-width:900px){
+ .wx-mobile>*:not(.lg-blobs):not(.inline-modal):not(.wx-top-toast):not(.mobile-bottom-nav){max-width:1120px;margin-left:auto;margin-right:auto;width:100%}
+ .wx-mob-chat-list{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+ .simple-action-sheet{left:50%;right:auto;transform:translateX(-50%);width:min(560px,92vw)}
+ .simple-undo-toast{left:50%;right:auto;transform:translateX(-50%);width:min(640px,92vw)}
+ .middle-column{width:min(360px,38vw)}
+}
+@media (min-width:1400px){.wx-mob-chat-list{grid-template-columns:1fr 1fr 1fr}.middle-column{width:380px}}
+@media (orientation:landscape) and (max-height:600px){.mobile-im-header{min-height:44px}.add-wizard-big-btn{min-height:48px}}
